@@ -49,22 +49,22 @@ export const EMAIL_NOT_VERIFIED_MESSAGE =
 // Figma 로그인 1~3 — 슬라이드 순서와 문구(nodeId 3658:113051, 3658:113028, 3658:113074)
 export const LOGIN_SLIDES = [
   {
-    description: "소융대 생활에 필요한 서비스를 한곳에 담았어요.",
+    description: "대학 생활에 필요한 서비스를 한곳에 담았어요.",
     id: "platform",
     image: eventsIllustration,
-    title: "소융대 학생을 위한 생활 플랫폼",
+    title: "대학생을 위한 생활 플랫폼",
   },
   {
     description: "공지와 행사 소식을 stream에서 확인해요.",
     id: "news",
     image: noticesIllustration,
-    title: "소프트웨어융합대학의 모든 소식",
+    title: "대학생활의 모든 소식",
   },
   {
     description: "열린피드백으로 의견을 전하고 답변을 받아보세요.",
     id: "feedback",
     image: feedbacksIllustration,
-    title: "내 의견을 소융대와 더 가까이",
+    title: "내 의견을 운영진과 더 가까이",
   },
 ] as const;
 

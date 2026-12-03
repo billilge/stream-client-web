@@ -23,6 +23,7 @@ import HomeAppliedEventSkeleton from "@/features/home/components/HomeAppliedEven
 import HomeApplyCardList from "@/features/home/components/HomeApplyCardList";
 import HomeArchiveBanner from "@/features/home/components/HomeArchiveBanner";
 import HomeCalendarSection from "@/features/home/components/HomeCalendarSection";
+import HomeCollegeLabel from "@/features/home/components/HomeCollegeLabel";
 import HomeInfoList from "@/features/home/components/HomeInfoList";
 import HomeInfoListSkeleton from "@/features/home/components/HomeInfoListSkeleton";
 import HomeNoticeBanner from "@/features/home/components/HomeNoticeBanner";
@@ -131,11 +132,14 @@ function HomeScreen() {
         >
           <ScreenHeader
             title={
-              <h2>
-                <button className="block" onClick={refresh} type="button">
-                  <img alt="stream" className="h-8 w-28" src={logo} />
-                </button>
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2>
+                  <button className="block" onClick={refresh} type="button">
+                    <img alt="stream" className="h-8 w-28" src={logo} />
+                  </button>
+                </h2>
+                <HomeCollegeLabel />
+              </div>
             }
             trailing={
               <>
