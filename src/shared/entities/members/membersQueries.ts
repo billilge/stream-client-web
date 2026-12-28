@@ -25,8 +25,8 @@ export const TERM_TYPES = [
   "NOTIFICATION_CONSENT",
 ] as const;
 
-// 내 정보(서버 MemberResponse) — 설정 화면 계정 정보 카드가 쓰고, 토큰을 읽을 수 없어서 로그인 가드(AuthEntryGate)와
-// 관리자 탭 표시도 이 응답으로 정한다. 401이면 로그인하지 않은 상태다.
+// 내 정보(서버 MemberResponse) — 설정 화면 계정 정보 카드가 쓰고, 로그인 가드(AuthEntryGate)와 관리자 탭 표시도
+// 이 응답으로 정한다(토큰의 역할은 만료 전까지 예전 값이라 회원 정보를 읽는다). 401이면 로그인하지 않은 상태다.
 export const memberResponseSchema = z.looseObject({
   name: z.string(),
   // 이메일을 등록하지 않은 회원은 null이다 — 가입 때 아직 이메일을 보내지 않아서 대부분 null이다

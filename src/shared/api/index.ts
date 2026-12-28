@@ -18,3 +18,8 @@ export {
   NetworkError,
   TimeoutError,
 } from "@/shared/api/errors";
+export {
+  clearAccessToken,
+  getAccessToken,
+  setAccessToken,
+} from "@/shared/api/token";

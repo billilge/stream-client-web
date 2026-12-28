@@ -11,7 +11,7 @@ export default defineConfig(({ mode }) => ({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
-  // 토큰 쿠키가 SameSite=Lax라 localhost에서 서버 주소로 바로 보내면 붙지 않는다. 개발 서버는 같은 출처의
+  // 리프레시 토큰 쿠키가 SameSite=Lax라 localhost에서 서버 주소로 바로 보내면 붙지 않는다. 개발 서버는 같은 출처의
   // `/v1`로 받아 서버로 넘긴다(src/shared/api/config.ts) — 쿠키는 localhost에 저장된다.
   server: {
     proxy: {

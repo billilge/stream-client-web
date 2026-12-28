@@ -39,7 +39,7 @@ function AuthEntryGate({ children }: AuthEntryGateProps) {
   return <SignedInGate>{children}</SignedInGate>;
 }
 
-// 토큰은 HttpOnly 쿠키라 읽을 수 없어서 내 정보(GET /v1/app/members/me)로 로그인 상태를 정한다.
+// 내 정보(GET /v1/app/members/me)로 로그인 상태를 정한다 — 토큰만으로는 가입을 마쳤는지 알 수 없다.
 // 401이면(재발급도 실패) 로그인으로, 가입을 마치지 않았으면 로그인 퍼널의 연락처 단계로 보낸다.
 // 다른 실패(네트워크·서버 오류)는 화면을 그대로 열어 화면마다 오류를 보여 준다.
 // 쓰다가 세션이 끝나면(다른 요청의 재발급이 401) 알림(subscribeSessionEnd)을 받아 로그인으로 보낸다 —

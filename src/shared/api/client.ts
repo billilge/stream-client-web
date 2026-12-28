@@ -4,6 +4,7 @@ import type { ApiResponse } from "@/shared/api/apiTypes";
 import { endSession, refreshSession } from "@/shared/api/authSession";
 import { API_BASE_URL } from "@/shared/api/config";
 import { ApiError, NetworkError, TimeoutError } from "@/shared/api/errors";
+import { getAccessToken } from "@/shared/api/token";
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -11,8 +12,16 @@ const apiClient = axios.create({
   timeout: 10_000,
   // 시간 초과를 ETIMEDOUT으로 따로 받는다 — 기본값이면 브라우저가 끊은 요청과 같은 ECONNABORTED로 온다
   transitional: { clarifyTimeoutError: true },
-  // 토큰은 HttpOnly 쿠키로 오간다(authSession.ts) — 서버가 다른 출처라 명시해야 쿠키가 붙는다
+  // 리프레시 토큰은 HttpOnly 쿠키로 오간다(authSession.ts) — 서버가 다른 출처라 명시해야 쿠키가 붙고 저장된다
   withCredentials: true,
+});
+
+apiClient.interceptors.request.use((config) => {
+  const accessToken = getAccessToken();
+  if (accessToken) {
+    config.headers.set("Authorization", `Bearer ${accessToken}`);
+  }
+  return config;
 });
 
 declare module "axios" {
@@ -34,15 +43,20 @@ apiClient.interceptors.response.use(undefined, async (error: unknown) => {
   if (!error.response) {
     throw new NetworkError("서버에 연결하지 못했어요.", { cause: error });
   }
-  // 액세스 쿠키가 없거나 만료됐다 — 재발급되면 원래 요청을 한 번 다시 보낸다.
+  // 액세스 토큰이 없거나 만료됐다 — 재발급되면 원래 요청을 새 토큰으로 한 번 다시 보낸다(요청 인터셉터가 붙인다).
   // 리프레시 쿠키도 만료됐으면 알린다(authSession.ts). 알림을 받은 AuthEntryGate가 로그인 화면으로 보낸다.
-  // 다시 보낸 요청이 또 401이면 재발급한 쿠키가 통하지 않은 것이라 로그아웃 상태로 본다.
+  // 다시 보낸 요청이 또 401이면 새 토큰이 통하지 않은 것이라 로그아웃 상태로 본다.
   // 재발급 서버가 응답하지 못했으면(503·끊김) 로그인 여부를 모르는 것이라 401이 아닌 연결 실패로 넘긴다.
   if (error.response.status === 401) {
     const { config } = error;
+    const rejectedToken =
+      config?.headers
+        .get("Authorization")
+        ?.toString()
+        .replace(/^Bearer /, "") ?? null;
     const result =
       config && !config.isRetryAfterRefresh
-        ? await refreshSession()
+        ? await refreshSession(rejectedToken)
         : "expired";
     if (config && result === "refreshed") {
       return apiClient.request({ ...config, isRetryAfterRefresh: true });

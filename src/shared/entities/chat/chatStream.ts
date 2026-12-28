@@ -5,6 +5,7 @@ import {
   ApiError,
   type ApiResponse,
   endSession,
+  getAccessToken,
   isApiResponse,
   NetworkError,
   refreshSession,
@@ -87,6 +88,7 @@ async function openChatStream(
   signal: AbortSignal,
   isRetry = false,
 ): Promise<Response> {
+  const accessToken = getAccessToken();
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${CHAT_MESSAGES_PATH}`, {
@@ -94,9 +96,8 @@ async function openChatStream(
       headers: {
         Accept: "text/event-stream",
         "Content-Type": "application/json",
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       },
-      // 토큰은 HttpOnly 쿠키로 오간다(shared/api/authSession.ts)
-      credentials: "include",
       method: "POST",
       signal,
     });
@@ -110,9 +111,9 @@ async function openChatStream(
 
   // 스트림 시작 전 실패(검증·인증)는 다른 API처럼 상태 코드 + 서버 봉투로 온다
   if (!response.ok) {
-    // 액세스 쿠키가 없거나 만료됐다 — apiClient와 같이 재발급되면 한 번 다시 열고, 아니면 알린다
+    // 액세스 토큰이 없거나 만료됐다 — apiClient와 같이 재발급되면 한 번 다시 열고, 아니면 알린다
     if (response.status === 401) {
-      const result = isRetry ? "expired" : await refreshSession();
+      const result = isRetry ? "expired" : await refreshSession(accessToken);
       if (result === "refreshed") {
         return openChatStream(request, signal, true);
       }
