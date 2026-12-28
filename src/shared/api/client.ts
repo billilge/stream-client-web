@@ -24,6 +24,8 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+const AUTH_PATH_PREFIX = "/v1/auth/";
+
 declare module "axios" {
   interface AxiosRequestConfig {
     // 재발급 뒤 다시 보낸 요청 — 또 401이면 재발급하지 않고 로그아웃 상태로 본다.
@@ -47,7 +49,12 @@ apiClient.interceptors.response.use(undefined, async (error: unknown) => {
   // 리프레시 쿠키도 만료됐으면 알린다(authSession.ts). 알림을 받은 AuthEntryGate가 로그인 화면으로 보낸다.
   // 다시 보낸 요청이 또 401이면 새 토큰이 통하지 않은 것이라 로그아웃 상태로 본다.
   // 재발급 서버가 응답하지 못했으면(503·끊김) 로그인 여부를 모르는 것이라 401이 아닌 연결 실패로 넘긴다.
-  if (error.response.status === 401) {
+  // 인증 경로(/v1/auth/)의 401은 토큰 만료가 아니다 — 로그인은 K-CONNECT 인가 코드 오류(INVALID_AUTHORIZATION_CODE)를
+  // 401로 준다. 재발급하면 일회용 code를 다시 보내 또 401이 나고, 멀쩡한 토큰까지 지운다.
+  if (
+    error.response.status === 401 &&
+    !error.config?.url?.startsWith(AUTH_PATH_PREFIX)
+  ) {
     const { config } = error;
     const rejectedToken =
       config?.headers
