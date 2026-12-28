@@ -1,9 +1,11 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect } from "react";
 import { Navigate, useMatches, useNavigate } from "react-router-dom";
 
 import { LOGIN_PATH } from "@/features/auth/constants/auth";
-import { getAccessToken, subscribeTokens } from "@/shared/api";
-import { clearLoggedIn, isLoggedIn } from "@/shared/entities/auth/session";
+import type { AuthLocationState } from "@/features/auth/utils/authLocationState";
+import { isUnauthorizedError, subscribeSessionEnd } from "@/shared/api";
+import { membersQueries } from "@/shared/entities/members/membersQueries";
 
 // 로그인 없이 열 수 있는 라우트의 표시 — router.tsx에서 `handle: { isPublic: true } satisfies AuthRouteHandle`로 지정한다
 // (레이아웃 옵션 handle과 한 객체에 같이 쓰면 `ScreenRouteHandle & AuthRouteHandle`로 검사한다).
@@ -23,35 +25,55 @@ interface AuthEntryGateProps {
 }
 
 // 모든 화면의 로그인 가드 — router.tsx에서 레이아웃 라우트(ScreenLayoutRoute)를 감싸서 그 아래 모든 라우트에 건다.
-// 이 탭에서 로그인한 기록이 없으면 공개 라우트(`isPublic`)가 아닌 화면은 로그인(`LOGIN_PATH`)으로 보낸다(replace라
-// 뒤로가기로 돌아오지 않는다). 주소에 없는 경로(`*`)도 로그인 전에는 로그인으로 간다.
-// 로그인 표시는 sessionStorage에만 있어서, 같은 탭의 새로고침은 화면이 유지되고 탭·브라우저를 새로 열 때만
-// 로그인 화면으로 보낸다. 이 가드는 화면 이동을 정리할 뿐이고 접근 통제가 아니다 — 표시는 클라이언트가
-// 바꿀 수 있어서 실제 인증은 서버 API가 검증해야 한다.
-// 토큰이 사라지면(서버가 401로 거절해 apiClient가 지웠을 때 — 토큰은 1시간짜리고 재발급이 없다) 로그인 표시도 같이 지우고
-// 로그인으로 보낸다. 요청 코드가 라우터를 직접 부르면 import가 순환해서, 토큰 변경 알림(subscribeTokens)을 여기서 받는다.
+// 공개 라우트(`isPublic`)가 아닌 화면은 로그인을 확인한다. 주소에 없는 경로(`*`)도 로그인 전에는 로그인으로 간다.
+// 이 가드는 화면 이동을 정리할 뿐이고 접근 통제가 아니다 — 실제 인증은 서버 API가 검증한다.
 // 로그인한 상태에서 로그인 화면으로 오는 경우는 이 가드가 아니라 로그인 퍼널(AuthSignUpScreen)이 홈으로 보낸다.
 function AuthEntryGate({ children }: AuthEntryGateProps) {
   const isPublic = useMatches().some(
     (match) => isAuthRouteHandle(match.handle) && match.handle.isPublic,
   );
 
+  if (isPublic) {
+    return children;
+  }
+  return <SignedInGate>{children}</SignedInGate>;
+}
+
+// 토큰은 HttpOnly 쿠키라 읽을 수 없어서 내 정보(GET /v1/app/members/me)로 로그인 상태를 정한다.
+// 401이면(재발급도 실패) 로그인으로, 가입을 마치지 않았으면 로그인 퍼널의 연락처 단계로 보낸다.
+// 다른 실패(네트워크·서버 오류)는 화면을 그대로 열어 화면마다 오류를 보여 준다.
+// 쓰다가 세션이 끝나면(다른 요청의 재발급이 401) 알림(subscribeSessionEnd)을 받아 로그인으로 보낸다 —
+// 요청 코드가 라우터를 직접 부르면 import가 순환해서 여기서 받는다.
+function SignedInGate({ children }: AuthEntryGateProps) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { data: member, error, isPending } = useQuery(membersQueries.me());
 
-  useEffect(() => {
-    if (isPublic) {
-      return;
-    }
-    return subscribeTokens(() => {
-      if (getAccessToken() === null) {
-        clearLoggedIn();
+  // 끝난 세션의 캐시(내 정보 등)도 비운다 — 남으면 로그인 퍼널이 로그인한 회원으로 보고 홈으로 되돌려 보낸다.
+  // 화면을 먼저 떠나야 캐시를 비울 때 열려 있던 화면이 다시 요청하지 않는다
+  useEffect(
+    () =>
+      subscribeSessionEnd(() => {
         navigate(LOGIN_PATH, { replace: true });
-      }
-    });
-  }, [isPublic, navigate]);
+        queryClient.clear();
+      }),
+    [navigate, queryClient],
+  );
 
-  if (!isPublic && !isLoggedIn()) {
+  if (isPending) {
+    return <div aria-busy className="h-full bg-background-normal" />;
+  }
+  if (isUnauthorizedError(error)) {
     return <Navigate replace to={LOGIN_PATH} />;
+  }
+  if (member?.signUpRequired) {
+    return (
+      <Navigate
+        replace
+        state={{ kConnectName: member.name } satisfies AuthLocationState}
+        to={LOGIN_PATH}
+      />
+    );
   }
   return children;
 }

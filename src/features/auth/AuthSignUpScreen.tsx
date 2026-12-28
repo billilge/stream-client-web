@@ -1,3 +1,4 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 
@@ -21,8 +22,9 @@ import { readAuthLocationState } from "@/features/auth/utils/authLocationState";
 import { getSignUpEmailErrorMessage } from "@/features/auth/utils/emailVerificationErrorMessage";
 import { HOME_PATH } from "@/features/home/constants/home";
 import { useFunnel } from "@/lib/useFunnel";
-import { isLoggedIn, markLoggedIn } from "@/shared/entities/auth/session";
+import { membersKeys } from "@/shared/entities/members/membersKeys";
 import {
+  membersQueries,
   requestEmailVerification,
   signUp,
 } from "@/shared/entities/members/membersQueries";
@@ -41,6 +43,9 @@ const SLIDE = { viewTransition: true };
 function AuthSignUpScreen() {
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
+  // 로그인 화면을 그리는 동안 확인한다 — 로그인 전이면 401이라 퍼널이 그대로 보인다
+  const { data: member } = useQuery(membersQueries.me());
   // K-CONNECT 콜백(KConnectCallbackScreen)이 신규 사용자를 이름과 함께 보내면 로그인을 건너뛰고 연락처 단계에서 시작한다.
   // `initial`은 주소에 단계가 없을 때만 쓰여서, 단계가 생긴 뒤(약관 동의 등)에는 영향이 없다.
   const { kConnectName, loginFailed } = readAuthLocationState(location.state);
@@ -78,8 +83,8 @@ function AuthSignUpScreen() {
   }, [loginFailed, location.pathname, location.search, navigate]);
 
   // 로그인한 상태로 이 퍼널에 들어오면 홈으로 보낸다 — 가입을 마친 뒤 홈에서 뒤로가기를 눌러 연락처·이메일 단계로 돌아와
-  // 가입을 한 번 더 진행하는 일을 막는다. 가입 완료 단계는 로그인 표시를 남긴 직후에 보여 주는 화면이라 예외다.
-  if (funnel.step !== "complete" && isLoggedIn()) {
+  // 가입을 한 번 더 진행하는 일을 막는다. 가입 완료 단계는 가입을 마친 직후에 보여 주는 화면이라 예외다.
+  if (funnel.step !== "complete" && member && !member.signUpRequired) {
     return <Navigate replace to={HOME_PATH} />;
   }
 
@@ -177,7 +182,10 @@ function AuthSignUpScreen() {
                 history.back();
                 return;
               }
-              markLoggedIn();
+              // 가드가 가입 전 정보(signUpRequired)로 다시 가입 화면으로 보내지 않게 새로 받는다
+              await queryClient.invalidateQueries({
+                queryKey: membersKeys.me(),
+              });
               // 가입을 마치면 약관 동의로 돌아올 일이 없어서 히스토리를 대체한다
               history.replace("complete", {}, SLIDE);
             }}

@@ -1,4 +1,4 @@
-import { api, setAccessToken } from "@/shared/api";
+import { api } from "@/shared/api";
 import type {
   KConnectLoginResponse,
   KConnectUser,
@@ -12,9 +12,8 @@ export interface KConnectCredentials {
 }
 
 // K-CONNECT 로그인 화면을 거쳐 돌려받은 `{ code, codeVerifier, redirectUri }`를 서버로 보내 서비스 로그인을 마친다.
-// 서버가 K-CONNECT 토큰 교환과 재학생 확인을 하고 서비스 액세스 토큰을 내려 준다(POST /v1/auth/login/kconnect).
-// 토큰은 가입을 마치지 않은 회원에게도 내려오므로 여기서 바로 저장하고, 로그인 표시(markLoggedIn)는 호출하는 쪽이
-// 가입 여부(`isNewUser`)를 보고 남긴다 — 신규 사용자는 가입 제출 요청에 이 토큰이 필요하다.
+// 서버가 K-CONNECT 토큰 교환과 재학생 확인을 하고 서비스 토큰을 쿠키로 내려 준다(POST /v1/auth/login/kconnect).
+// 쿠키는 가입을 마치지 않은 회원에게도 내려오므로 신규 사용자도 이어서 가입 제출 요청을 보낼 수 있다.
 export async function exchangeKConnectCode(
   credentials: KConnectCredentials,
 ): Promise<KConnectUser> {
@@ -22,6 +21,10 @@ export async function exchangeKConnectCode(
     "/v1/auth/login/kconnect",
     credentials,
   );
-  setAccessToken(response.accessToken);
   return { isNewUser: response.signUpRequired, name: response.name };
+}
+
+// 로그아웃(POST /v1/auth/logout) — 서버가 리프레시 토큰을 지우고 두 토큰 쿠키를 지운다. 탈퇴 뒤에도 쿠키를 지우려고 부른다.
+export async function logout(): Promise<void> {
+  await api.post("/v1/auth/logout");
 }

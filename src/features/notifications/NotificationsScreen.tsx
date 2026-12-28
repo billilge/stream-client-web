@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -19,7 +20,7 @@ import {
   type NotificationsTab,
 } from "@/features/notifications/constants/notifications";
 import { useBackNavigation } from "@/hooks/useBackNavigation";
-import { hasAdminRole } from "@/shared/api";
+import { membersQueries } from "@/shared/entities/members/membersQueries";
 
 interface NotificationsScreenProps {
   /** 내 알림/관리자 알림 탭 — 탭마다 경로가 달라서 라우터가 정해 넘긴다 */
@@ -35,8 +36,9 @@ function NotificationsScreen({ tab }: NotificationsScreenProps) {
   const navigate = useNavigate();
 
   const goBack = useBackNavigation(HOME_PATH);
-  // 로그인 토큰의 역할로 정한다 — 이 화면은 로그인해야 들어오고, 토큰이 사라지면 가드가 로그인으로 보낸다
-  const isAdmin = hasAdminRole();
+  // 내 정보의 역할로 정한다 — 이 화면은 로그인 가드가 내 정보를 받은 뒤에 열려서 캐시에 있다
+  const { data: member } = useQuery(membersQueries.me());
+  const isAdmin = member?.role === "ADMIN";
 
   useScreenHeader(
     <ScreenHeader

@@ -25,13 +25,17 @@ export const TERM_TYPES = [
   "NOTIFICATION_CONSENT",
 ] as const;
 
-// 내 정보(서버 MemberResponse) — 설정 화면 계정 정보 카드가 쓴다.
+// 내 정보(서버 MemberResponse) — 설정 화면 계정 정보 카드가 쓰고, 토큰을 읽을 수 없어서 로그인 가드(AuthEntryGate)와
+// 관리자 탭 표시도 이 응답으로 정한다. 401이면 로그인하지 않은 상태다.
 export const memberResponseSchema = z.looseObject({
   name: z.string(),
   // 이메일을 등록하지 않은 회원은 null이다 — 가입 때 아직 이메일을 보내지 않아서 대부분 null이다
   email: z.string().nullable(),
   // 하이픈 없이 숫자만 온다("01012345678"). 가입 전 회원·이관 회원은 서버에 번호가 없어 null이다
   phoneNumber: z.string().nullable(),
+  role: z.enum(["STUDENT", "ADMIN"]),
+  // 가입(전화번호·이메일·필수 약관 동의)을 마치지 않았으면 true다 — 로그인 응답의 signUpRequired와 같다
+  signUpRequired: z.boolean(),
 });
 
 // 화면은 이 queryOptions로만 데이터를 받는다. 화면 모양으로 바꿔야 하면 화면 쪽에서 바꾼다.

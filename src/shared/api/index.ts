@@ -4,7 +4,13 @@ export type {
   CursorSliceResponse,
   PageResponse,
 } from "@/shared/api/apiTypes";
+export {
+  endSession,
+  refreshSession,
+  subscribeSessionEnd,
+} from "@/shared/api/authSession";
 export { api, isApiResponse } from "@/shared/api/client";
+export { API_BASE_URL } from "@/shared/api/config";
 export {
   ApiError,
   isApiError,
@@ -12,10 +18,3 @@ export {
   NetworkError,
   TimeoutError,
 } from "@/shared/api/errors";
-export {
-  clearAccessToken,
-  getAccessToken,
-  hasAdminRole,
-  setAccessToken,
-  subscribeTokens,
-} from "@/shared/api/token";
