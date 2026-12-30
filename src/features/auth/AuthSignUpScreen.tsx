@@ -88,7 +88,11 @@ function AuthSignUpScreen() {
     return <Navigate replace to={HOME_PATH} />;
   }
 
-  const goHome = () => navigate(HOME_PATH, { replace: true });
+  // 가입 직후 새로 받으면 단계가 complete로 바뀌기 전에 다시 그려져 위 조건에 걸린다 — 홈으로 갈 때 받는다
+  const goHome = async () => {
+    await queryClient.invalidateQueries({ queryKey: membersKeys.me() });
+    navigate(HOME_PATH, { replace: true });
+  };
 
   return (
     <>
@@ -182,10 +186,6 @@ function AuthSignUpScreen() {
                 history.back();
                 return;
               }
-              // 가드가 가입 전 정보(signUpRequired)로 다시 가입 화면으로 보내지 않게 새로 받는다
-              await queryClient.invalidateQueries({
-                queryKey: membersKeys.me(),
-              });
               // 가입을 마치면 약관 동의로 돌아올 일이 없어서 히스토리를 대체한다
               history.replace("complete", {}, SLIDE);
             }}

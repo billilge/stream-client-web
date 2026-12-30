@@ -4,7 +4,11 @@ import { Navigate, useMatches, useNavigate } from "react-router-dom";
 
 import { LOGIN_PATH } from "@/features/auth/constants/auth";
 import type { AuthLocationState } from "@/features/auth/utils/authLocationState";
-import { isUnauthorizedError, subscribeSessionEnd } from "@/shared/api";
+import {
+  getAccessToken,
+  isUnauthorizedError,
+  subscribeSessionEnd,
+} from "@/shared/api";
 import { membersQueries } from "@/shared/entities/members/membersQueries";
 
 // 로그인 없이 열 수 있는 라우트의 표시 — router.tsx에서 `handle: { isPublic: true } satisfies AuthRouteHandle`로 지정한다
@@ -60,8 +64,14 @@ function SignedInGate({ children }: AuthEntryGateProps) {
     [navigate, queryClient],
   );
 
+  // 토큰이 있으면 내 정보를 기다리지 않고 화면부터 연다 — 401·가입 미완료는 도착하면 보낸다.
+  // 토큰이 없으면 리프레시 쿠키만 남은 경우라 확인될 때까지 기다린다
   if (isPending) {
-    return <div aria-busy className="h-full bg-background-normal" />;
+    return getAccessToken() ? (
+      children
+    ) : (
+      <div aria-busy className="h-full bg-background-normal" />
+    );
   }
   if (isUnauthorizedError(error)) {
     return <Navigate replace to={LOGIN_PATH} />;
