@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import ScreenHeader from "@/components/ui/ScreenHeader";
+import ScreenToast from "@/components/ui/ScreenToast";
 import { useScreenHeader } from "@/components/ui/useScreenHeader";
 import { NOTIFICATIONS_SETTINGS_PATH } from "@/features/notifications/constants/notifications";
 import SettingsAccountRows from "@/features/settings/components/SettingsAccountRows";
@@ -15,8 +16,11 @@ import SettingsRow from "@/features/settings/components/SettingsRow";
 import SettingsSection from "@/features/settings/components/SettingsSection";
 import SettingsServiceLinkRows from "@/features/settings/components/SettingsServiceLinkRows";
 import SettingsServiceLinkRowsSkeleton from "@/features/settings/components/SettingsServiceLinkRowsSkeleton";
-import { SETTINGS_PATHS } from "@/features/settings/constants/settings";
-import { useAccountExit } from "@/features/settings/hooks/useAccountExit";
+import {
+  LOGOUT_FAILURE_MESSAGE,
+  SETTINGS_PATHS,
+} from "@/features/settings/constants/settings";
+import { logout } from "@/shared/entities/auth/authQueries";
 
 // Figma: 설정 (nodeId 3524:152322) — 계정 정보 / 알림 설정 / 서비스 정보 / 로그아웃 네 장의 흰
 // 카드가 회색 배경 위에 8px 간격으로 쌓이고, 맨 아래에 Copyright가 깔린다.
@@ -30,8 +34,28 @@ import { useAccountExit } from "@/features/settings/hooks/useAccountExit";
 // 섹션(3628:110837)에 같은 화면을 복제해 뒀을 뿐, 진입점만 둘이고 화면은 하나다.
 function SettingsScreen() {
   const navigate = useNavigate();
-  const exitAccount = useAccountExit();
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutFailed, setLogoutFailed] = useState(false);
+  const [toastToken, setToastToken] = useState(0);
+
+  // 요청 중에는 모달을 열어 두고, 실패하면 닫고 알린다. 성공하면 AuthEntryGate가 로그인으로 보낸다
+  const handleLogout = async () => {
+    if (isLoggingOut) {
+      return;
+    }
+    setIsLoggingOut(true);
+    try {
+      await logout();
+    } catch (error) {
+      console.warn(LOGOUT_FAILURE_MESSAGE, error);
+      setLogoutOpen(false);
+      setLogoutFailed(true);
+      setToastToken((token) => token + 1);
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
 
   // 설정 아래로 화면을 쌓는 이동이라 슬라이드를 켠다(coding-style.md의 화면 전환 규칙).
   const pushScreen = (to: string) => navigate(to, { viewTransition: true });
@@ -109,15 +133,16 @@ function SettingsScreen() {
         cancelLabel="취소"
         confirmLabel="로그아웃"
         onCancel={() => setLogoutOpen(false)}
-        // 로그아웃하면 돌아올 화면이 아니라 설정을 히스토리에서 치우고 나간다.
-        // 서버 로그아웃과 로그인 화면 이동은 useAccountExit가 맡는다.
-        onConfirm={() => {
-          setLogoutOpen(false);
-          exitAccount();
-        }}
+        onConfirm={handleLogout}
         open={logoutOpen}
         title="정말 로그아웃할까요?"
         tone="negative"
+      />
+      <ScreenToast
+        key={toastToken}
+        message={LOGOUT_FAILURE_MESSAGE}
+        onOpenChange={setLogoutFailed}
+        open={logoutFailed}
       />
     </div>
   );

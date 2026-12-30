@@ -1,5 +1,3 @@
-import { LOGIN_PATH } from "@/features/auth/constants/auth";
-
 // 설정 화면들의 경로 — 홈 헤더·설정 화면이 같이 쓰므로 문자열을 흩지 않고 한곳에 둔다
 // (알림의 `NOTIFICATIONS_PATH`와 같은 방식). 경로와 컴포넌트 이름의 형태를 맞춘다
 // (`/withdrawal` ↔ `Withdrawal*`).
@@ -14,8 +12,8 @@ export const SETTINGS_PATHS = {
   withdrawalComplete: "/settings/withdrawal/complete",
 };
 
-// 로그아웃·회원 탈퇴로 계정을 떠난 뒤 나갈 곳 — 둘 다 로그아웃 상태라 로그인 화면으로 간다.
-export const ACCOUNT_EXIT_PATH = LOGIN_PATH;
+export const LOGOUT_FAILURE_MESSAGE =
+  "로그아웃하지 못했어요. 다시 시도해 주세요.";
 
 // 전화번호 변경 결과 토스트 — 문구와 색을 결과마다 한 번에 고른다(빌릴게 반납 신청의 RETURN_TOASTS와 같다).
 // 성공 문구는 Figma 완료 토스트(3524:152457) 그대로고, 실패 두 문구는 Figma에 없어 정했다.

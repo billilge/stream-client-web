@@ -1,4 +1,4 @@
-import { api, clearAccessToken, setAccessToken } from "@/shared/api";
+import { api, endSession, setAccessToken } from "@/shared/api";
 import type {
   KConnectLoginResponse,
   KConnectUser,
@@ -26,12 +26,9 @@ export async function exchangeKConnectCode(
   return { isNewUser: response.signUpRequired, name: response.name };
 }
 
-// 로그아웃(POST /v1/auth/logout) — 서버가 리프레시 토큰과 쿠키를 지운다. 탈퇴 뒤에도 쿠키를 지우려고 부른다.
-// 요청이 실패해도 저장한 액세스 토큰은 지운다.
+// 서버가 리프레시 쿠키를 지운다. 실패하면 쿠키가 남아 재발급으로 다시 로그인되므로 세션을 끝내지 않는다.
+// 세션을 끝내면 AuthEntryGate가 로그인으로 보내고 캐시를 비운다
 export async function logout(): Promise<void> {
-  try {
-    await api.post("/v1/auth/logout");
-  } finally {
-    clearAccessToken();
-  }
+  await api.post("/v1/auth/logout");
+  endSession();
 }
