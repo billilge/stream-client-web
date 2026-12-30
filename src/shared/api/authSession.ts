@@ -101,7 +101,7 @@ async function requestRefresh(): Promise<RefreshResult> {
   }
 }
 
-// 재발급이 401로 끝났을 때 부른다 — 저장한 액세스 토큰을 지우고 알린다. 로그인 화면으로 보내는 가드(AuthEntryGate)가 구독한다.
+// 세션을 끝낼 때(재발급 401·로그아웃) 부른다 — 저장한 액세스 토큰을 지우고 알린다. 로그인 화면으로 보내는 가드(AuthEntryGate)가 구독한다.
 // 요청 코드(apiClient)가 라우터를 직접 부르지 않게 하려고 둔다(router → 화면 → entities → apiClient 순환 import).
 export function endSession(): void {
   clearAccessToken();
