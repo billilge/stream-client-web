@@ -6,7 +6,7 @@ export type {
 } from "@/shared/api/apiTypes";
 export {
   endSession,
-  refreshSession,
+  recoverSession,
   subscribeSessionEnd,
 } from "@/shared/api/authSession";
 export { api, isApiResponse } from "@/shared/api/client";

@@ -1,7 +1,7 @@
 import axios, { type AxiosRequestConfig, type AxiosResponse } from "axios";
 
 import type { ApiResponse } from "@/shared/api/apiTypes";
-import { endSession, refreshSession } from "@/shared/api/authSession";
+import { recoverSession } from "@/shared/api/authSession";
 import { API_BASE_URL } from "@/shared/api/config";
 import { ApiError, NetworkError, TimeoutError } from "@/shared/api/errors";
 import { getAccessToken } from "@/shared/api/token";
@@ -16,15 +16,17 @@ const apiClient = axios.create({
   withCredentials: true,
 });
 
+// 로그인·재발급·로그아웃 — 토큰을 붙이지 않고 401이어도 재발급하지 않는다.
+// 서버는 로그인 요청에도 헤더를 검사해서 만료된 토큰이 붙으면 401을 준다
+const AUTH_PATH_PREFIX = "/v1/auth/";
+
 apiClient.interceptors.request.use((config) => {
   const accessToken = getAccessToken();
-  if (accessToken) {
+  if (accessToken && !config.url?.startsWith(AUTH_PATH_PREFIX)) {
     config.headers.set("Authorization", `Bearer ${accessToken}`);
   }
   return config;
 });
-
-const AUTH_PATH_PREFIX = "/v1/auth/";
 
 declare module "axios" {
   interface AxiosRequestConfig {
@@ -45,33 +47,23 @@ apiClient.interceptors.response.use(undefined, async (error: unknown) => {
   if (!error.response) {
     throw new NetworkError("서버에 연결하지 못했어요.", { cause: error });
   }
-  // 액세스 토큰이 없거나 만료됐다 — 재발급되면 원래 요청을 새 토큰으로 한 번 다시 보낸다(요청 인터셉터가 붙인다).
-  // 리프레시 쿠키도 만료됐으면 알린다(authSession.ts). 알림을 받은 AuthEntryGate가 로그인 화면으로 보낸다.
-  // 다시 보낸 요청이 또 401이면 새 토큰이 통하지 않은 것이라 로그아웃 상태로 본다.
-  // 재발급 서버가 응답하지 못했으면(503·끊김) 로그인 여부를 모르는 것이라 401이 아닌 연결 실패로 넘긴다.
-  // 인증 경로(/v1/auth/)의 401은 토큰 만료가 아니다 — 로그인은 K-CONNECT 인가 코드 오류(INVALID_AUTHORIZATION_CODE)를
-  // 401로 준다. 재발급하면 일회용 code를 다시 보내 또 401이 나고, 멀쩡한 토큰까지 지운다.
+  // 재발급되면 원래 요청을 새 토큰으로 한 번 다시 보낸다. 로그인의 401은 인가 코드 오류라 재발급하지 않는다
+  const { config } = error;
   if (
     error.response.status === 401 &&
-    !error.config?.url?.startsWith(AUTH_PATH_PREFIX)
+    config &&
+    !config.url?.startsWith(AUTH_PATH_PREFIX)
   ) {
-    const { config } = error;
     const rejectedToken =
-      config?.headers
+      config.headers
         .get("Authorization")
         ?.toString()
         .replace(/^Bearer /, "") ?? null;
-    const result =
-      config && !config.isRetryAfterRefresh
-        ? await refreshSession(rejectedToken)
-        : "expired";
-    if (config && result === "refreshed") {
+    if (
+      await recoverSession(rejectedToken, config.isRetryAfterRefresh === true)
+    ) {
       return apiClient.request({ ...config, isRetryAfterRefresh: true });
     }
-    if (result === "failed") {
-      throw new NetworkError("로그인을 확인하지 못했어요.", { cause: error });
-    }
-    endSession();
   }
   const body = isApiResponse(error.response.data)
     ? error.response.data

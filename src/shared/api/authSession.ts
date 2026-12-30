@@ -2,6 +2,7 @@ import axios from "axios";
 import { z } from "zod";
 
 import { API_BASE_URL } from "@/shared/api/config";
+import { NetworkError } from "@/shared/api/errors";
 import {
   clearAccessToken,
   getAccessToken,
@@ -26,15 +27,28 @@ const refreshResponseSchema = z.object({
 
 // expired: 리프레시 쿠키가 없거나 만료됐다(401) — 로그아웃 상태다.
 // failed: 서버 장애(503 등)·네트워크 끊김 — 로그인은 살아 있을 수 있어 로그아웃으로 보내지 않는다.
-export type RefreshResult = "refreshed" | "expired" | "failed";
+type RefreshResult = "refreshed" | "expired" | "failed";
 
 let pendingRefresh: Promise<RefreshResult> | null = null;
 
+// 401을 받은 요청이 부른다. true면 새 토큰으로 한 번 다시 보내고, false면 세션이 끝났다
+export async function recoverSession(
+  rejectedToken: string | null,
+  isRetry: boolean,
+): Promise<boolean> {
+  const result = isRetry ? "expired" : await refreshSession(rejectedToken);
+  if (result === "failed") {
+    throw new NetworkError("로그인을 확인하지 못했어요.");
+  }
+  if (result === "expired") {
+    endSession();
+  }
+  return result === "refreshed";
+}
+
 // 서버가 401로 거절한 토큰(`rejectedToken`) 대신 쓸 토큰을 구한다. 그사이 다른 요청·웹뷰가 이미 새 토큰을 저장했으면
 // 재발급하지 않고 그걸 쓴다. 401을 받은 요청들이 같이 기다린다 — 재발급은 동시에 한 번만 보낸다.
-export function refreshSession(
-  rejectedToken: string | null,
-): Promise<RefreshResult> {
+function refreshSession(rejectedToken: string | null): Promise<RefreshResult> {
   if (hasNewerToken(rejectedToken)) {
     return Promise.resolve("refreshed");
   }
@@ -60,7 +74,12 @@ async function refreshWithRetry(
   if (hasNewerToken(rejectedToken)) {
     return "refreshed";
   }
-  return requestRefresh();
+  const retried = await requestRefresh();
+  // 이긴 쪽 응답이 늦으면 두 번째도 401이다
+  if (retried === "expired" && hasNewerToken(rejectedToken)) {
+    return "refreshed";
+  }
+  return retried;
 }
 
 // apiClient를 거치지 않는다 — 재발급 401이 다시 재발급을 부르지 않게 한다

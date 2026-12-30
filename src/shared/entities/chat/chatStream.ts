@@ -4,11 +4,10 @@ import {
   API_BASE_URL,
   ApiError,
   type ApiResponse,
-  endSession,
   getAccessToken,
   isApiResponse,
   NetworkError,
-  refreshSession,
+  recoverSession,
   TimeoutError,
 } from "@/shared/api";
 import type {
@@ -111,16 +110,11 @@ async function openChatStream(
 
   // 스트림 시작 전 실패(검증·인증)는 다른 API처럼 상태 코드 + 서버 봉투로 온다
   if (!response.ok) {
-    // 액세스 토큰이 없거나 만료됐다 — apiClient와 같이 재발급되면 한 번 다시 열고, 아니면 알린다
-    if (response.status === 401) {
-      const result = isRetry ? "expired" : await refreshSession(accessToken);
-      if (result === "refreshed") {
-        return openChatStream(request, signal, true);
-      }
-      if (result === "failed") {
-        throw new NetworkError("로그인을 확인하지 못했어요.");
-      }
-      endSession();
+    if (
+      response.status === 401 &&
+      (await recoverSession(accessToken, isRetry))
+    ) {
+      return openChatStream(request, signal, true);
     }
     throw new ApiError(response.status, await readApiResponse(response));
   }
