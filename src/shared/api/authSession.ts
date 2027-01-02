@@ -1,6 +1,8 @@
 import axios from "axios";
 import { z } from "zod";
 
+import { hasAppAuth } from "@/lib/bridge/bridge";
+import { requestAppRefresh } from "@/shared/api/appRefresh";
 import { API_BASE_URL } from "@/shared/api/config";
 import { NetworkError } from "@/shared/api/errors";
 import {
@@ -52,7 +54,9 @@ function refreshSession(rejectedToken: string | null): Promise<RefreshResult> {
   if (hasNewerToken(rejectedToken)) {
     return Promise.resolve("refreshed");
   }
-  pendingRefresh ??= refreshWithRetry(rejectedToken).finally(() => {
+  pendingRefresh ??= (
+    hasAppAuth() ? requestAppRefresh() : refreshWithRetry(rejectedToken)
+  ).finally(() => {
     pendingRefresh = null;
   });
   return pendingRefresh;
