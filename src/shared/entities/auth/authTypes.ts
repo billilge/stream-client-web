@@ -5,7 +5,8 @@ export interface KConnectUser {
   isNewUser: boolean;
 }
 
-// POST /v1/auth/login/kconnect 응답 — signUpRequired는 가입(전화번호·필수 약관)을 마치지 않았으면 true다
+// POST /v1/auth/login/kconnect 응답 — signUpRequired는 가입(전화번호·필수 약관)을 마치지 않았으면 true다.
+// 리프레시 토큰은 본문이 아니라 HttpOnly 쿠키로 온다.
 export interface KConnectLoginResponse {
   accessToken: string;
   name: string;

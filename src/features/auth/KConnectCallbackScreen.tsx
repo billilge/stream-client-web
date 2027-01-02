@@ -9,7 +9,6 @@ import {
 import type { AuthLocationState } from "@/features/auth/utils/authLocationState";
 import { HOME_PATH } from "@/features/home/constants/home";
 import { exchangeKConnectCode } from "@/shared/entities/auth/authQueries";
-import { markLoggedIn } from "@/shared/entities/auth/session";
 
 // K-CONNECT가 인증을 마치고 되돌려 보내는 redirect URI 라우트(`/oauth/kconnect`) — 경로는 K-CONNECT에 등록한
 // 값이자 @billilge/oauth-kconnect가 정한 값이라 바꾸지 않는다. 보여 줄 UI는 없고 결과를 받아 처리한 뒤 이동한다:
@@ -53,7 +52,6 @@ function KConnectCallbackScreen() {
           });
           return;
         }
-        markLoggedIn();
         navigate(HOME_PATH, { replace: true });
       })
       .catch((error: unknown) => {

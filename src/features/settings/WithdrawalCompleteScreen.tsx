@@ -3,15 +3,17 @@ import { Navigate, useLocation } from "react-router-dom";
 import CompleteCheck from "@/components/ui/CompleteCheck";
 import ResultScreen from "@/components/ui/ResultScreen";
 import { HOME_PATH } from "@/features/home/constants/home";
-import { useAccountExit } from "@/features/settings/hooks/useAccountExit";
 import type { WithdrawalCompleteState } from "@/features/settings/types";
+import { endSession } from "@/shared/api";
+import { logout } from "@/shared/entities/auth/authQueries";
+
+// 탈퇴한 계정이라 로그아웃이 실패해도 세션을 끝내고 나간다
+const exitAccount = () => logout().catch(() => endSession());
 
 // Figma: 탈퇴 완료 페이지 (nodeId 3524:152505)
 // 신청 결과 화면과 같은 뼈대라 ResultScreen을 쓴다. 버튼이 "확인" 하나뿐이라
 // secondaryAction을 주지 않고, 체크 모션이 붙는 완료 화면이라 간격은 8px이다.
-// 나갈 곳은 로그아웃과 같은 자리라 useAccountExit를 함께 쓴다.
 function WithdrawalCompleteScreen() {
-  const exitAccount = useAccountExit();
   const state = useLocation().state as WithdrawalCompleteState | null;
 
   // 탈퇴 직후에만 오는 화면이라, 주소로 바로 들어오면 홈으로 보낸다(사물함 신청 완료와 같은 처리).

@@ -1,12 +1,13 @@
 import { z } from "zod";
 
 import {
+  API_BASE_URL,
   ApiError,
   type ApiResponse,
-  clearAccessToken,
   getAccessToken,
   isApiResponse,
   NetworkError,
+  recoverSession,
   TimeoutError,
 } from "@/shared/api";
 import type {
@@ -84,23 +85,21 @@ export async function streamChatMessage(
 async function openChatStream(
   request: ChatMessageRequest,
   signal: AbortSignal,
+  isRetry = false,
 ): Promise<Response> {
   const accessToken = getAccessToken();
   let response: Response;
   try {
-    response = await fetch(
-      `${import.meta.env.VITE_API_BASE_URL ?? ""}${CHAT_MESSAGES_PATH}`,
-      {
-        body: JSON.stringify(request),
-        headers: {
-          Accept: "text/event-stream",
-          "Content-Type": "application/json",
-          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-        },
-        method: "POST",
-        signal,
+    response = await fetch(`${API_BASE_URL}${CHAT_MESSAGES_PATH}`, {
+      body: JSON.stringify(request),
+      headers: {
+        Accept: "text/event-stream",
+        "Content-Type": "application/json",
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       },
-    );
+      method: "POST",
+      signal,
+    });
   } catch (error) {
     // 끊은 요청(화면 이탈·무응답)은 바깥에서 가린다
     if (signal.aborted) {
@@ -111,9 +110,11 @@ async function openChatStream(
 
   // 스트림 시작 전 실패(검증·인증)는 다른 API처럼 상태 코드 + 서버 봉투로 온다
   if (!response.ok) {
-    // 토큰이 없거나 만료됐다 — apiClient와 같이 지우고 알린다(token.ts)
-    if (response.status === 401) {
-      clearAccessToken();
+    if (
+      response.status === 401 &&
+      (await recoverSession(accessToken, isRetry))
+    ) {
+      return openChatStream(request, signal, true);
     }
     throw new ApiError(response.status, await readApiResponse(response));
   }
