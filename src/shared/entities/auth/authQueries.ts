@@ -1,3 +1,8 @@
+import { hasAppAuth, postBridgeMessage } from "@/lib/bridge/bridge";
+import {
+  AUTH_LOGGED_IN_MESSAGE_TYPE,
+  AUTH_LOGOUT_MESSAGE_TYPE,
+} from "@/lib/bridge/messages/auth";
 import { api, endSession, setAccessToken } from "@/shared/api";
 import type {
   KConnectLoginResponse,
@@ -23,12 +28,19 @@ export async function exchangeKConnectCode(
     credentials,
   );
   setAccessToken(response.accessToken);
+  if (hasAppAuth()) {
+    postBridgeMessage(AUTH_LOGGED_IN_MESSAGE_TYPE, {});
+  }
   return { isNewUser: response.signUpRequired, name: response.name };
 }
 
 // 서버가 리프레시 쿠키를 지운다. 실패하면 쿠키가 남아 재발급으로 다시 로그인되므로 세션을 끝내지 않는다.
-// 세션을 끝내면 AuthEntryGate가 로그인으로 보내고 캐시를 비운다
+// 세션을 끝내면 AuthEntryGate가 로그인으로 보내고 캐시를 비운다. 앱 웹뷰에서는 리프레시 토큰을 가진 앱이 로그아웃한다
 export async function logout(): Promise<void> {
-  await api.post("/v1/auth/logout");
+  if (hasAppAuth()) {
+    postBridgeMessage(AUTH_LOGOUT_MESSAGE_TYPE, {});
+  } else {
+    await api.post("/v1/auth/logout");
+  }
   endSession();
 }

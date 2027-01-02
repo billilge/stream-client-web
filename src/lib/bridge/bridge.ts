@@ -6,6 +6,7 @@
  * `postBridgeMessage(type, payload)`만 부른다.
  *
  * 수신부: stream-client-app의 `src/features/webview/bridge/bridge.ts`.
+ * 앱 → 웹은 앱이 `window`에 `streamapp` CustomEvent를 쏘고 `detail`에 같은 봉투를 싣는다.
  *
  * 메시지 추가 절차:
  *   1. `messages/<이름>.ts`에 type 상수 · payload 인터페이스 (앱과 같은 이름·같은 필드)
@@ -13,6 +14,12 @@
  *   3. stream-client-app에 같은 type 상수로 파서·핸들러 작성 (PR을 서로 링크)
  */
 
+import {
+  AUTH_LOGGED_IN_MESSAGE_TYPE,
+  AUTH_LOGOUT_MESSAGE_TYPE,
+  AUTH_REFRESH_REQUEST_MESSAGE_TYPE,
+  type AuthRefreshRequestPayload,
+} from "@/lib/bridge/messages/auth";
 import {
   SAFE_AREA_COLORS_MESSAGE_TYPE,
   type SafeAreaColorsPayload,
@@ -22,10 +29,14 @@ import {
 declare global {
   interface Window {
     ReactNativeWebView?: { postMessage: (message: string) => void };
+    __STREAM_SHELL__?: { auth?: unknown };
   }
 }
 
 interface BridgePayloads {
+  [AUTH_LOGGED_IN_MESSAGE_TYPE]: Record<string, never>;
+  [AUTH_LOGOUT_MESSAGE_TYPE]: Record<string, never>;
+  [AUTH_REFRESH_REQUEST_MESSAGE_TYPE]: AuthRefreshRequestPayload;
   [SAFE_AREA_COLORS_MESSAGE_TYPE]: SafeAreaColorsPayload;
 }
 
@@ -45,4 +56,31 @@ export function postBridgeMessage<K extends BridgeMessageType>(
   payload: BridgePayloads[K],
 ): void {
   window.ReactNativeWebView?.postMessage(JSON.stringify({ payload, type }));
+}
+
+/** 앱이 로그인 유지(`auth.*`)를 맡는지. 없으면 브라우저처럼 리프레시 쿠키로 재발급한다. */
+export function hasAppAuth(): boolean {
+  return window.__STREAM_SHELL__?.auth === 1;
+}
+
+const APP_TO_WEB_EVENT = "streamapp";
+
+/** 앱이 보낸 메시지를 받는다. payload 검증은 받는 쪽이 한다. 돌려준 함수로 구독을 끊는다. */
+export function subscribeAppMessage(
+  type: string,
+  listener: (payload: unknown) => void,
+): () => void {
+  const handle = (event: Event) => {
+    const detail: unknown = (event as CustomEvent).detail;
+    if (
+      typeof detail === "object" &&
+      detail !== null &&
+      "type" in detail &&
+      detail.type === type
+    ) {
+      listener("payload" in detail ? detail.payload : undefined);
+    }
+  };
+  window.addEventListener(APP_TO_WEB_EVENT, handle);
+  return () => window.removeEventListener(APP_TO_WEB_EVENT, handle);
 }
